@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { guardOrder, type Approval } from "../scripts/guard.ts";
 import { checkOrder, type Rules } from "../scripts/lib.ts";
 
-const R: Rules = { symbols: ["SPY"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2, minRewardRisk: 2, minVolumeRatio: 1 };
+const R: Rules = { symbols: ["SPY"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2, minRewardRisk: 2, minVolumeRatio: 1, halfDays: [] };
 const now = Date.parse("2026-12-28T15:00:00Z");
 const A: Approval = { approvedAt: "2026-12-28T14:55:00Z", order: { symbol: "SPY", qty: 10, entry: 600, stop: 588,
   target: 624, equity: 100000, dayStartEquity: 100000, openSymbols: [], sma50: 590, volumeRatio: 1.2 } };

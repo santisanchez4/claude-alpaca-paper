@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 export type Rules = {
   symbols: string[]; maxPositionPct: number; maxStopPct: number;
   maxOpenPositions: number; maxDailyLossPct: number;
-  minRewardRisk: number; minVolumeRatio: number;
+  minRewardRisk: number; minVolumeRatio: number; halfDays: string[];
 };
 export type Order = {
   symbol: string; qty: number; entry: number; stop: number; target: number;
@@ -90,7 +90,7 @@ export function metrics(trades: Trade[], eq: Equity[]) {
   return {
     closed: pnl.length, open: trades.length - pnl.length, pnl: sum(pnl),
     winRate: pnl.length ? (win.length * 100) / pnl.length : null,
-    profitFactor: lose.length ? sum(win) / -sum(lose) : null,
+    profitFactor: lose.length ? sum(win) / -sum(lose) : win.length ? Infinity : null,
     avgWin: win.length ? sum(win) / win.length : null,
     avgLoss: lose.length ? sum(lose) / lose.length : null,
     maxDrawdown: eq.length ? dd : null, ret: ret("equity"), spyRet: ret("spy"),

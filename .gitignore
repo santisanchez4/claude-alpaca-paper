@@ -8,3 +8,9 @@ secrets/
 .DS_Store
 data/approval.json
 data/signal-*.json
+data/proposal.json
+data/last-order.json
+data/auto.lock
+logs/
+PAUSA*
+data/snap-*.json

@@ -1,10 +1,8 @@
-# Rutina diaria
-1. Confirma que el mercado está abierto. Ejecuta el flujo de CLAUDE.md con Screener, Técnico y Riesgo como subagentes separados.
-2. Máximo 1 propuesta por día. Si ninguna idea pasa npm run check, no hay propuesta.
-3. Con gh, crea el issue "PROPUESTA AAAA-MM-DD SÍMBOLO" solo con símbolo, entrada, stop y target. No incluyas motivos. Después asígnalo a santisanchez4 en un segundo paso.
-4. Revisa los comentarios cada 2 minutos, máximo 20. Acepta solo un comentario de santisanchez4 que empiece con APRUEBO o VETO. Nunca comentes tú. Sin respuesta, cuenta como VETO.
-5. Con VETO: no operes ni propongas otra idea.
-6. Con APRUEBO: actualiza el precio. Si la entrada cambió más de 0,5%, no operes. Si no, repite npm run signal y npm run check.
-7. Muestra la orden final, la pérdida máxima en USD y el número de issue. Espera el sí de Santiago en esta sesión. El APRUEBO del issue no lo reemplaza.
-8. Coloca la orden, verifica que stop y target estén activos y regístrala.
-9. Guarda propuesta, veredicto y motivos en decisiones/AAAA-MM-DD.md, también con VETO o sin propuesta. Cierra el issue.
+# Fase 1: análisis (automática, sin nadie para responder preguntas)
+1. Si no tienes las herramientas de `alpaca-paper` o el mercado está cerrado, dilo y termina.
+2. Ejecuta Screener, Técnico y Riesgo como subagentes separados, en primer plano, según `prompts/`.
+3. Elige como máximo 1 idea. Si ninguna cumple, termina sin propuesta. No aflojes precios ni reglas para que pase.
+4. Guarda en `decisiones/AAAA-MM-DD.md`: ideas descartadas con su motivo y, si hay, la elegida con los motivos a favor y en contra.
+5. Como ÚLTIMO comando, ejecuta `npm run check` para la idea elegida, justo después de volver a leer `get_account_info`, `get_all_positions` y `get_orders` (`status: open`). Debe decir APROBADA.
+
+No coloques órdenes. Un programa leerá esa aprobación, publicará la propuesta y esperará a Grok.

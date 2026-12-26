@@ -15,13 +15,34 @@
       "mcp__alpaca-paper__cancel_all_orders",
       "mcp__alpaca-paper__exercise_options_position",
       "mcp__alpaca-paper__do_not_exercise_options_position",
-      "mcp__alpaca-paper__update_account_config"
-    ],
-    "ask": [
-      "mcp__alpaca-paper__place_stock_order",
+      "mcp__alpaca-paper__update_account_config",
       "mcp__alpaca-paper__close_position",
       "mcp__alpaca-paper__close_all_positions",
-      "mcp__alpaca-paper__cancel_order_by_id"
+      "Edit(./prompts/**)",
+      "Edit(./CLAUDE.md)",
+      "Bash(gh *)",
+      "PowerShell(gh *)",
+      "Bash(node *)",
+      "PowerShell(node *)"
+    ],
+    "allow": [
+      "mcp__alpaca-paper__get_*",
+      "mcp__alpaca-paper__place_stock_order",
+      "mcp__alpaca-paper__cancel_order_by_id",
+      "WebSearch",
+      "Edit(decisiones/**)",
+      "Bash(npm run signal *)",
+      "Bash(npm run check *)",
+      "Bash(npm run order *)",
+      "Bash(npm run trade *)",
+      "Bash(npm run equity *)",
+      "Bash(npm run report *)",
+      "PowerShell(npm run signal *)",
+      "PowerShell(npm run check *)",
+      "PowerShell(npm run order *)",
+      "PowerShell(npm run trade *)",
+      "PowerShell(npm run equity *)",
+      "PowerShell(npm run report *)"
     ]
   },
   "hooks": {
@@ -35,8 +56,37 @@
             "args": [
               "${CLAUDE_PROJECT_DIR}/scripts/hook.ts"
             ],
-            "timeout": 30,
+            "timeout": 60,
             "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__alpaca-paper__cancel_order_by_id",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/hook-cancel.ts"
+            ],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__alpaca-paper__(get_account_info|get_all_positions|get_orders|get_stock_bars)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/capture.ts"
+            ],
+            "timeout": 30
           }
         ]
       }

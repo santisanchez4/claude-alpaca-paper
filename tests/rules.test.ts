@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { checkOrder, computeSignal, metrics, type Order, type Rules, type Trade } from "../scripts/lib.ts";
 
-const R: Rules = { symbols: ["SPY", "AAPL"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2, minRewardRisk: 2, minVolumeRatio: 1 };
+const R: Rules = { symbols: ["SPY", "AAPL"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2, minRewardRisk: 2, minVolumeRatio: 1, halfDays: [] };
 const ok: Order = { symbol: "SPY", qty: 20, entry: 500, stop: 485, target: 530, equity: 100000, dayStartEquity: 100000, openSymbols: [], sma50: 490, volumeRatio: 1.2 };
 const veto = (o: Partial<Order>, re: RegExp) => assert.match(checkOrder({ ...ok, ...o }, R).join("|"), re);
 

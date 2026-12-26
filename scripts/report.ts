@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { loadEquity, loadTrades, metrics } from "./lib.ts";
 
 const m = metrics(loadTrades(), loadEquity());
-const f = (n: number | null, u = "") => (n === null ? "sin datos" : n.toFixed(2) + u);
+const f = (n: number | null, u = "") => (n === null ? "sin datos" : n === Infinity ? "sin pérdidas" : n.toFixed(2) + u);
 const md = `# Resultados (paper trading)
 
 | Métrica | Valor |
