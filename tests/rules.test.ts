@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkOrder, metrics, type Order, type Rules, type Trade } from "../scripts/lib.ts";
+import { checkOrder, computeSignal, metrics, type Order, type Rules, type Trade } from "../scripts/lib.ts";
 
-const R: Rules = { symbols: ["SPY", "AAPL"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2 };
-const ok: Order = { symbol: "SPY", qty: 20, entry: 500, stop: 485, target: 530, equity: 100000, dayStartEquity: 100000, openSymbols: [] };
+const R: Rules = { symbols: ["SPY", "AAPL"], maxPositionPct: 10, maxStopPct: 3, maxOpenPositions: 5, maxDailyLossPct: 2, minRewardRisk: 2, minVolumeRatio: 1 };
+const ok: Order = { symbol: "SPY", qty: 20, entry: 500, stop: 485, target: 530, equity: 100000, dayStartEquity: 100000, openSymbols: [], sma50: 490, volumeRatio: 1.2 };
 const veto = (o: Partial<Order>, re: RegExp) => assert.match(checkOrder({ ...ok, ...o }, R).join("|"), re);
 
 test("aprueba justo en los límites (10% y stop 3%)", () => assert.deepEqual(checkOrder(ok, R), []));
@@ -16,6 +16,19 @@ test("veta símbolo ya abierto", () => veto({ openSymbols: ["SPY"] }, /Ya hay/))
 test("veta la sexta posición", () => veto({ openSymbols: ["A", "B", "C", "D", "E"] }, /Máximo/));
 test("veta al llegar a -2% diario", () => veto({ qty: 1, equity: 98000 }, /Límite diario/));
 test("veta si falta el stop", () => veto({ stop: NaN }, /inválidos: stop/));
+
+test("veta ganancia menor al doble del riesgo", () => veto({ target: 529 }, /riesgo/));
+test("veta precio igual o menor al promedio de 50 días", () => veto({ sma50: 500 }, /promedio/));
+test("veta volumen normal o bajo", () => veto({ volumeRatio: 1 }, /Volumen/));
+test("veta si falta la señal", () => veto({ sma50: NaN }, /inválidos: sma50/));
+test("señal: calcula promedio y volumen relativo", () => {
+  const closes = Array.from({ length: 50 }, (_, i) => i + 1);
+  assert.deepEqual(computeSignal(closes, [...Array(20).fill(100), 150]), { sma50: 25.5, volumeRatio: 1.5 });
+});
+test("señal: rechaza datos incompletos", () => {
+  assert.throws(() => computeSignal(Array(49).fill(1), Array(21).fill(1)), /50 cierres/);
+  assert.throws(() => computeSignal(Array(50).fill(1), [...Array(20).fill(1), NaN]), /inválidos/);
+});
 
 test("métricas con ganador, perdedor y abierto", () => {
   const b = { symbol: "SPY", stop: 1, target: 1, openedAt: "", reason: "x" };

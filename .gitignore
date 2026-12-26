@@ -7,3 +7,4 @@ secrets/
 .claude/settings.local.json
 .DS_Store
 data/approval.json
+data/signal-*.json

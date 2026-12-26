@@ -6,6 +6,7 @@
   "engines": { "node": ">=22.18" },
   "scripts": {
     "test": "node --test tests/*.test.ts",
+    "signal": "node scripts/signal.ts",
     "check": "node scripts/check-order.ts",
     "trade": "node scripts/log-trade.ts",
     "equity": "node scripts/log-equity.ts",

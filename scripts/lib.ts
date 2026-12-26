@@ -3,10 +3,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 export type Rules = {
   symbols: string[]; maxPositionPct: number; maxStopPct: number;
   maxOpenPositions: number; maxDailyLossPct: number;
+  minRewardRisk: number; minVolumeRatio: number;
 };
 export type Order = {
   symbol: string; qty: number; entry: number; stop: number; target: number;
   equity: number; dayStartEquity: number; openSymbols: string[];
+  sma50: number; volumeRatio: number;
 };
 export type Trade = {
   id: number; symbol: string; qty: number; entry: number; stop: number; target: number;
@@ -30,12 +32,23 @@ export const loadEquity = (): Equity[] =>
 export const saveEquity = (r: Equity[]) =>
   writeFileSync(EQUITY, ["date,equity,spy", ...r.map((e) => `${e.date},${e.equity},${e.spy}`)].join("\n") + "\n");
 
+export const signalFile = (symbol: string) => new URL(`data/signal-${symbol}.json`, root);
+
 export const positive = (n: unknown): n is number =>
   typeof n === "number" && Number.isFinite(n) && n > 0;
 
+/** 50 cierres y 21 volúmenes diarios: el último volumen se compara con el promedio de los 20 anteriores. */
+export function computeSignal(closes: number[], volumes: number[]) {
+  if (closes.length !== 50) throw new Error(`Se necesitan 50 cierres, llegaron ${closes.length}`);
+  if (volumes.length !== 21) throw new Error(`Se necesitan 21 volúmenes, llegaron ${volumes.length}`);
+  if (![...closes, ...volumes].every(positive)) throw new Error("Hay valores vacíos o inválidos");
+  const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+  return { sma50: avg(closes), volumeRatio: volumes[20] / avg(volumes.slice(0, 20)) };
+}
+
 /** Devuelve los motivos de veto. Lista vacía = orden aprobada. Solo compras (long). */
 export function checkOrder(o: Order, r: Rules): string[] {
-  const bad = (["qty", "entry", "stop", "target", "equity", "dayStartEquity"] as const)
+  const bad = (["qty", "entry", "stop", "target", "equity", "dayStartEquity", "sma50", "volumeRatio"] as const)
     .filter((k) => !positive(o[k]));
   if (bad.length) return [`Datos faltantes o inválidos: ${bad.join(", ")}`];
   if (!Array.isArray(o.openSymbols)) return ["Falta openSymbols (lista de posiciones abiertas)"];
@@ -53,6 +66,13 @@ export function checkOrder(o: Order, r: Rules): string[] {
   const stop = ((o.entry - o.stop) * 100) / o.entry;
   if (stop > r.maxStopPct + 1e-9) v.push(`Stop a ${stop.toFixed(2)}% > ${r.maxStopPct}%`);
   if (o.target <= o.entry) v.push("El target debe estar por encima de la entrada");
+
+  const rr = (o.target - o.entry) / (o.entry - o.stop);
+  if (o.stop < o.entry && rr < r.minRewardRisk - 1e-9)
+    v.push(`Ganancia/riesgo de ${rr.toFixed(2)} < ${r.minRewardRisk}`);
+  if (o.entry <= o.sma50) v.push(`Entrada ${o.entry} no supera el promedio de 50 días (${o.sma50.toFixed(2)})`);
+  if (o.volumeRatio <= r.minVolumeRatio)
+    v.push(`Volumen relativo de ${o.volumeRatio.toFixed(2)}: debe superar ${r.minVolumeRatio}`);
 
   const loss = ((o.dayStartEquity - o.equity) * 100) / o.dayStartEquity;
   if (loss >= r.maxDailyLossPct - 1e-9) v.push(`Límite diario alcanzado (-${loss.toFixed(2)}%): no operar más hoy`);

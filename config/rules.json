@@ -3,5 +3,7 @@
   "maxPositionPct": 10,
   "maxStopPct": 3,
   "maxOpenPositions": 5,
-  "maxDailyLossPct": 2
+  "maxDailyLossPct": 2,
+  "minRewardRisk": 2,
+  "minVolumeRatio": 1
 }
