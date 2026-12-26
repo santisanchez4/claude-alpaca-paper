@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "alpaca-paper": {
+      "type": "http",
+      "url": "https://paper-api.alpaca.markets/mcp"
+    }
+  }
+}

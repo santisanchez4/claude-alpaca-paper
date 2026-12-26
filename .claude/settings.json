@@ -1,0 +1,45 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./secrets/**)",
+      "Edit(./config/**)",
+      "Edit(./scripts/**)",
+      "Edit(./data/**)",
+      "Edit(./.mcp.json)",
+      "Edit(./.claude/**)",
+      "mcp__alpaca-paper__place_option_order",
+      "mcp__alpaca-paper__place_crypto_order",
+      "mcp__alpaca-paper__replace_order_by_id",
+      "mcp__alpaca-paper__cancel_all_orders",
+      "mcp__alpaca-paper__exercise_options_position",
+      "mcp__alpaca-paper__do_not_exercise_options_position",
+      "mcp__alpaca-paper__update_account_config"
+    ],
+    "ask": [
+      "mcp__alpaca-paper__place_stock_order",
+      "mcp__alpaca-paper__close_position",
+      "mcp__alpaca-paper__close_all_positions",
+      "mcp__alpaca-paper__cancel_order_by_id"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__alpaca-paper__place_stock_order",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/scripts/hook.ts"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "symbols": ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META"],
+  "maxPositionPct": 10,
+  "maxStopPct": 3,
+  "maxOpenPositions": 5,
+  "maxDailyLossPct": 2
+}
