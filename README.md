@@ -1,4 +1,17 @@
-# Claude + Alpaca: experimento de paper trading
+# Trading automático construido con Claude y Grok
+
+Experimento público con **dinero simulado** en Alpaca Paper. Publicamos todo, gane o pierda.
+
+| Etapa | Estado |
+|---|---|
+| [BTC y ETH, momentum de 21 días](crypto/) | **Activa.** Regla fija, una ejecución diaria en GitHub Actions |
+| [Piloto de acciones](CIERRE-PILOTO.md) | Cerrado el 28/12/2026, sin operaciones. Código en la etiqueta `piloto-v1` |
+
+No es asesoramiento financiero. Quien lo replique lo hace bajo su responsabilidad.
+
+---
+
+# Archivo: piloto de acciones
 
 Cuatro agentes (Screener, Técnico, Riesgo, Executor) proponen y colocan operaciones con **dinero simulado**.
 Claude analiza, Grok aprueba o veta en un issue y el código comprueba las dos cosas antes de comprar.

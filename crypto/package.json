@@ -1,0 +1,11 @@
+{
+  "name": "btc-eth-momentum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "bot": "node src/bot.ts"
+  }
+}

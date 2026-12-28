@@ -1,0 +1,8 @@
+{
+  "symbols": ["BTC/USD", "ETH/USD"],
+  "lookbackDays": 21,
+  "parts": 7,
+  "capital": 100000,
+  "costPerSide": 0.003,
+  "minOrderUsd": 10
+}

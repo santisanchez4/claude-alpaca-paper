@@ -1,0 +1,48 @@
+name: crypto
+on:
+  schedule:
+    - cron: "17 0 * * *"
+    - cron: "43 4 * * *" # respaldo: si el primero ya corrió, no hace nada
+  workflow_dispatch:
+    inputs:
+      modo:
+        type: choice
+        options: [prueba, operar]
+        default: prueba
+permissions:
+  contents: write
+concurrency:
+  group: crypto
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: crypto
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm test
+      - name: Bot
+        id: bot
+        env:
+          ALPACA_KEY: ${{ secrets.ALPACA_KEY }}
+          ALPACA_SECRET: ${{ secrets.ALPACA_SECRET }}
+          MODO: ${{ inputs.modo || 'operar' }}
+        run: npm run bot -- "$MODO"
+      - name: Guardar resultados
+        if: always() && steps.bot.outcome != 'skipped'
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A data RESULTADOS.md 2>/dev/null || git add -A data
+          git diff --cached --quiet && exit 0
+          git commit -m "Cripto: resultados $(date -u +%F)"
+          for i in 1 2 3; do git push && exit 0; git pull --rebase; done
+          exit 1
