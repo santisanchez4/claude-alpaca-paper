@@ -1,7 +1,7 @@
 // npm run bot -- prueba | operar
 import { appendFileSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { account, asset, closes, execute, findOrder, positions } from "./alpaca.ts";
-import { addDays, apply, dueDays, newState, partOf, plan, signals, summary, value, type Rules, type State } from "./strategy.ts";
+import { addDays, apply, buyUsd, dueDays, newState, partOf, plan, signals, summary, value, type Rules, type State } from "./strategy.ts";
 
 const root = process.env.TEST_DIR ? new URL(`file://${process.env.TEST_DIR}/`) : new URL("../", import.meta.url);
 const file = (p: string) => new URL(p, root);
@@ -62,21 +62,32 @@ async function operar() {
     let done = 0;
     for (const t of trades) {
       const { min, step, tradable } = meta[t.symbol], prev = sent.get(t.symbol) ?? null;
+      let spend = 0, limited = false;
       if (!prev) {
         if (!tradable) throw new Error(`${t.symbol} no se puede operar`);
-        // Nunca vender más de lo que hay, ni comprar sin margen para variaciones de precio.
-        if (t.side === "sell") t.qty = Math.min(t.qty, pos[flat(t.symbol)] ?? 0);
-        else t.qty = Math.min(t.qty, (book.cash * 0.995) / p[t.symbol]);
-        const dec = Math.min((step.split(".")[1] ?? "").replace(/0+$/, "").length, 9);
-        t.qty = Number((Math.floor(t.qty * 10 ** dec) / 10 ** dec).toFixed(dec));
-        if (t.qty < min || t.qty * p[t.symbol] < rules.minOrderUsd) continue;
+        if (t.side === "sell") {
+          // Nunca vender más de lo que hay.
+          t.qty = Math.min(t.qty, pos[flat(t.symbol)] ?? 0);
+          const dec = Math.min((step.split(".")[1] ?? "").replace(/0+$/, "").length, 9);
+          t.qty = Number((Math.floor(t.qty * 10 ** dec) / 10 ** dec).toFixed(dec));
+          if (t.qty < min || t.qty * p[t.symbol] < rules.minOrderUsd) continue;
+        } else {
+          // Por dólares: aunque el precio haya subido desde el cierre, no se gasta más que el efectivo.
+          const target = t.qty * p[t.symbol], { cash } = await account();
+          spend = buyUsd(target, book.cash, cash);
+          limited = spend < buyUsd(target, book.cash, Infinity);
+          if (spend / p[t.symbol] < min || spend < rules.minOrderUsd) {
+            if (limited) log.push([d, k, t.symbol, "buy", 0, "", "omitida por falta de efectivo"].join(","));
+            continue;
+          }
+        }
       }
-      const o = await execute(id(t.symbol), t, prev);
+      const o = await execute(id(t.symbol), t, spend, prev);
       const qty = Number(o.filled_qty), price = Number(o.filled_avg_price);
       if (!(qty > 0)) { log.push([d, k, t.symbol, o.side, 0, "", o.status].join(",")); continue; }
       apply(book, { symbol: t.symbol, side: o.side, qty }, price, rules.costPerSide);
       if (!prev) pos[flat(t.symbol)] = (pos[flat(t.symbol)] ?? 0) + (o.side === "buy" ? qty : -qty);
-      log.push([d, k, t.symbol, o.side, qty, price, o.status + (recovered ? " recuperada" : "")].join(",")); done++;
+      log.push([d, k, t.symbol, o.side, qty, price, o.status + (recovered ? " recuperada" : "") + (limited ? " limitada por efectivo" : "")].join(",")); done++;
     }
     if (!done) log.push([d, k, "", "sin cambios", "", "", ""].join(","));
     // Referencia: comprar 50/50 el mismo día y no tocar más.
@@ -91,8 +102,11 @@ async function operar() {
   if (!paused) st.lastDay = day;
   const sum = (b: State["parts"]) => b.reduce((x, y) => x + value(y, p), 0);
   const bot = sum(st.parts), hold = sum(st.hold);
-  const real = await positions();
-  const missing = rules.symbols.filter((s) => (real[flat(s)] ?? 0) < st.parts.reduce((x, b) => x + b.units[s], 0) * 0.995);
+  const real = await positions(), { equity } = await account();
+  const units = (s: string) => st.parts.reduce((x, b) => x + b.units[s], 0);
+  const missing = rules.symbols.filter((s) => (real[flat(s)] ?? 0) < units(s) * 0.995);
+  // Informativo: el registro descuenta más que Alpaca, así que es normal que sobre algo de cripto.
+  const extra = rules.symbols.map((s) => { const x = (real[flat(s)] ?? 0) - units(s); return `${s} ${x < 0 ? "" : "+"}${x.toFixed(9)}`; }).join(", ");
 
   const eq = file("data/equity.csv"), head = "date,bot,hold,btc,eth,invested";
   const invested = 1 - st.parts.reduce((x, b) => x + b.cash, 0) / bot;
@@ -100,10 +114,14 @@ async function operar() {
   const rows = [...old, [day, usd(bot), usd(hold), ...rules.symbols.map((s) => p[s]), invested.toFixed(4)].join(",")];
   writeFileSync(eq, [head, ...rows].join("\n") + "\n");
   if (!existsSync(file("data/trades.csv"))) writeFileSync(file("data/trades.csv"), "date,part,symbol,side,qty,price,status\n");
-  appendFileSync(file("data/trades.csv"), log.join("\n") + "\n");
+  // El cron de respaldo vuelve a pasar por aquí con PAUSA: una sola fila por fecha.
+  const saved = new Set(readFileSync(file("data/trades.csv"), "utf8").split("\n"));
+  const fresh = paused ? log.filter((l) => !saved.has(l)) : log;
+  if (fresh.length) appendFileSync(file("data/trades.csv"), fresh.join("\n") + "\n");
   writeFileSync(file("data/state.tmp"), JSON.stringify(st, null, 2) + "\n");
   renameSync(file("data/state.tmp"), file("data/state.json"));
 
+  const sh = (x: number | null) => (x === null ? "sin datos" : x.toFixed(2));
   const r = summary(rows.map((l) => { const c = l.split(","); return { bot: +c[1], hold: +c[2] }; }), rules.capital);
   writeFileSync(file("RESULTADOS.md"), `# Resultados al ${day}
 
@@ -114,10 +132,17 @@ Dinero simulado. ${rows.length} días desde el ${rows[0].slice(0, 10)}.
 | Valor | ${usd(bot)} USD | ${usd(hold)} USD |
 | Retorno | ${pc(r.bot.total)} | ${pc(r.hold.total)} |
 | Peor caída (cierres diarios) | ${pc(r.bot.dd)} | ${pc(r.hold.dd)} |
+| Sharpe anualizado | ${sh(r.bot.sharpe)} | ${sh(r.hold.sharpe)} |
+
+El Sharpe usa retornos diarios de \`data/equity.csv\`, sin tasa libre de riesgo, y necesita al menos 30 días.
 
 Señal del día: ${rules.symbols.map((s) => `${s} ${on[s] ? "mantener" : "dólares"}`).join(", ")}. Invertido: ${pc(invested)}.${paused ? "\n\n**PAUSA activa: no se envían órdenes.**" : ""}
 
-Los dos valores ya descuentan ${pc(rules.costPerSide)} por operación. ${rows.length < 365 ? "Menos de 12 meses: es muy pronto para sacar conclusiones." : ""}
+## Cuenta real de Alpaca Paper
+- Equity real de la cuenta: ${usd(equity)} USD, a precios del momento de la ejecución.
+- Cripto en Alpaca menos la del registro: ${extra}. Un sobrante chico es normal: el registro descuenta más costo que Alpaca.
+
+Los dos valores de la tabla ya descuentan ${pc(rules.costPerSide)} por operación. El bot además absorbe el spread, porque usa el precio de ejecución de Alpaca Paper; la referencia usa el precio de cierre. ${rows.length < 365 ? "Menos de 12 meses: es muy pronto para sacar conclusiones." : ""}
 No es asesoramiento financiero.
 `);
   console.log(log.join("\n") + `\n${day}: bot ${usd(bot)}, mantener ${usd(hold)}`);

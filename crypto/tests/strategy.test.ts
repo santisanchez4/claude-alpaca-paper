@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, apply, dueDays, newState, partOf, plan, signals, summary, value, type Rules } from "../src/strategy.ts";
+import { addDays, apply, buyUsd, dueDays, newState, partOf, plan, signals, summary, value, type Rules } from "../src/strategy.ts";
 const R: Rules = { symbols: ["A", "B"], lookbackDays: 21, parts: 7, capital: 7000, costPerSide: 0.003, minOrderUsd: 10 };
 const p = { A: 100, B: 10 }, book = (cash: number, A = 0, B = 0) => ({ cash, units: { A, B } });
 
@@ -34,4 +34,20 @@ test("días pendientes: ninguno, uno, varios y tope de 7", () => {
 test("resumen: retorno y peor caída", () => {
   const r = summary([{ bot: 110, hold: 100 }, { bot: 55, hold: 90 }, { bot: 120, hold: 95 }], 100);
   assert.equal(r.bot.dd, 0.5); assert.ok(Math.abs(r.bot.total - 0.2) < 1e-9); assert.ok(Math.abs(r.hold.dd - 0.1) < 1e-9);
+});
+test("monto de compra: limitado por la parte y por la cuenta, en centavos hacia abajo", () => {
+  assert.equal(buyUsd(500.009, 1000, 1000), 500);
+  assert.equal(buyUsd(500, 300, 1000), 299.95);
+  assert.equal(buyUsd(500, 1000, 200), 199.95);
+  assert.equal(buyUsd(500, 1000, -5), 0);
+});
+test("Sharpe: sin datos con menos de 30 días o sin variación", () => {
+  const rows = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ bot: f(i), hold: 100 }));
+  const wave = (i: number) => 101 + i + (i % 2);
+  assert.equal(summary(rows(29, wave), 100).bot.sharpe, null);
+  const r = summary(rows(30, wave), 100);
+  assert.equal(r.hold.sharpe, null);
+  const v = [100, ...rows(30, wave).map((x) => x.bot)], ret = v.slice(1).map((x, i) => x / v[i] - 1);
+  const m = ret.reduce((a, b) => a + b) / 30, sd = Math.sqrt(ret.reduce((a, b) => a + (b - m) ** 2, 0) / 29);
+  assert.ok(Math.abs(r.bot.sharpe! - (m / sd) * Math.sqrt(365)) < 1e-9);
 });

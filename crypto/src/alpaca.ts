@@ -22,7 +22,10 @@ const DONE = ["filled", "canceled", "expired", "rejected"];
 
 export const account = async () => {
   const a = await call(`${TRADE}/v2/account`);
-  return { equity: Number(a.equity), blocked: Boolean(a.trading_blocked || a.account_blocked), crypto: a.crypto_status as string };
+  // Alpaca valida las compras de cripto contra non_marginable_buying_power, sin margen.
+  const cash = Math.min(Number(a.cash), Number(a.non_marginable_buying_power));
+  if (!Number.isFinite(cash)) throw new Error("Alpaca no informó el efectivo de la cuenta");
+  return { equity: Number(a.equity), cash, blocked: Boolean(a.trading_blocked || a.account_blocked), crypto: a.crypto_status as string };
 };
 export const positions = async (): Promise<Record<string, number>> =>
   Object.fromEntries((await call(`${TRADE}/v2/positions`)).map((p: { symbol: string; qty: string }) => [p.symbol.replace("/", ""), Number(p.qty)]));
@@ -45,10 +48,11 @@ export async function closes(symbols: string[], day: string): Promise<Prices> {
 export const findOrder = (clientId: string): Promise<Order | null> =>
   call(`${TRADE}/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientId)}`, {}, true);
 
-/** Envía una orden a mercado, o recupera la ya enviada con el mismo id. Espera a que termine. */
-export async function execute(clientId: string, t: Trade | null, existing: Order | null): Promise<Order> {
+/** Envía una orden a mercado, o recupera la ya enviada con el mismo id. Compra por dólares (usd) y vende por cantidad. */
+export async function execute(clientId: string, t: Trade, usd: number, existing: Order | null): Promise<Order> {
+  const size = t.side === "buy" ? { notional: usd.toFixed(2) } : { qty: String(t.qty) };
   let o: Order = existing ?? await call(`${TRADE}/v2/orders`, { method: "POST", body: JSON.stringify({
-    symbol: t!.symbol, side: t!.side, qty: String(t!.qty), type: "market", time_in_force: "gtc", client_order_id: clientId }) });
+    symbol: t.symbol, side: t.side, ...size, type: "market", time_in_force: "gtc", client_order_id: clientId }) });
   const wait = Number(process.env.TEST_WAIT ?? 2000);
   for (let i = 0; i < 30 && !DONE.includes(o.status); i++) { await sleep(wait); o = await call(`${TRADE}/v2/orders/${o.id}`); }
   if (!DONE.includes(o.status)) {

@@ -42,11 +42,25 @@ export function apply(b: Book, t: Trade, price: number, cost: number): void {
   else { b.units[t.symbol] = Math.max(0, b.units[t.symbol] - t.qty); b.cash += t.qty * price * (1 - cost); }
 }
 
+/** Dólares a gastar: el objetivo, sin pasar el efectivo de la parte ni el de la cuenta. Deja 5 centavos por redondeos. */
+export const buyUsd = (target: number, bookCash: number, realCash: number): number =>
+  Math.max(0, Math.floor(Math.min(target, bookCash - 0.05, realCash - 0.05) * 100 + 1e-6) / 100);
+
+const MIN_DAYS = 30;
+/** Sharpe anualizado (365 días) de retornos diarios, sin tasa libre de riesgo. null si faltan datos. */
+export function sharpe(values: number[]): number | null {
+  const r = values.slice(1).map((v, i) => v / values[i] - 1);
+  if (r.length < MIN_DAYS) return null;
+  const mean = r.reduce((x, y) => x + y, 0) / r.length;
+  const sd = Math.sqrt(r.reduce((x, y) => x + (y - mean) ** 2, 0) / (r.length - 1));
+  return sd > 1e-12 ? (mean / sd) * Math.sqrt(365) : null;
+}
+
 export function summary(rows: { bot: number; hold: number }[], capital: number) {
   const one = (k: "bot" | "hold") => {
     let peak = capital, dd = 0;
     for (const x of rows) { peak = Math.max(peak, x[k]); dd = Math.max(dd, 1 - x[k] / peak); }
-    return { total: rows.length ? rows[rows.length - 1][k] / capital - 1 : 0, dd };
+    return { total: rows.length ? rows[rows.length - 1][k] / capital - 1 : 0, dd, sharpe: sharpe([capital, ...rows.map((x) => x[k])]) };
   };
   return { bot: one("bot"), hold: one("hold") };
 }
